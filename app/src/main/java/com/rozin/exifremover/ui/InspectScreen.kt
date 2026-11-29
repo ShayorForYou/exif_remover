@@ -1,19 +1,21 @@
 package com.rozin.exifremover.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,18 +29,18 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -49,7 +51,7 @@ import com.rozin.exifremover.core.ExifGroup
 import com.rozin.exifremover.core.StripLevel
 import com.rozin.exifremover.core.StripOptions
 
-/** Read-only view of what a photo carries. Cleaning always removes all of it. */
+/** Read-only view of what a photo carries, with the action floating in a glass bar over it. */
 @Composable
 fun InspectScreen(
     state: CleanState.Inspecting,
@@ -63,56 +65,56 @@ fun InspectScreen(
     val options = state.settings.strip
     val removed = remember(fields, options) { fields.count { !options.keeps(it) } }
     val locationOnly = options.level == StripLevel.LOCATION
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    // Status bar inset on the frame, not the list: inside the list it scrolls away and content slides under the bar.
-    Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            modifier = Modifier.fillMaxSize().glassSource(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top + 68.dp, bottom = bottom + FloatingBarClearance + 24.dp),
         ) {
             item {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.padding(top = 4.dp).offset(x = (-12).dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
+                // The photo itself, large: this is the one whose details follow.
+                Thumbnail(
+                    inspection.source,
+                    maxPx = 900,
+                    modifier = Modifier
+                        .entrance(0)
+                        .fillMaxWidth()
+                        .height(260.dp)
+                        .clip(MaterialTheme.shapes.large)
+                        .border(1.dp, Color.White.copy(alpha = if (isGlassDark()) 0.12f else 0.7f), MaterialTheme.shapes.large),
+                )
             }
 
             item {
-                // The user just picked this photo, so a small thumbnail is enough to confirm which one it is.
-                Row(Modifier.padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Thumbnail(
-                        inspection.source,
-                        maxPx = 160,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small),
+                Column(Modifier.entrance(1).padding(start = 4.dp, top = 22.dp)) {
+                    Text("Photo details", style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        when {
+                            fields.isEmpty() -> "No EXIF details found"
+                            removed == 0 -> "Nothing here will be removed"
+                            removed == 1 -> "1 detail will be removed"
+                            else -> "$removed details will be removed"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text("Photo details", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            when {
-                                fields.isEmpty() -> "No EXIF details found"
-                                removed == 0 -> "Nothing here will be removed"
-                                removed == 1 -> "1 detail will be removed"
-                                else -> "$removed details will be removed"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
                 }
             }
 
             if (location != null) {
-                item { LocationCallout(location.value) }
+                item { LocationCallout(location.value, Modifier.entrance(2)) }
             }
             if (fields.isEmpty()) {
-                item { Notice(Icons.Outlined.Verified, "Nothing to review. Cleaning still clears any other hidden data.") }
+                item {
+                    GlassNotice(
+                        Icons.Outlined.Verified,
+                        "Nothing to review. Cleaning still clears any other hidden data.",
+                        Modifier.entrance(2).padding(top = 16.dp),
+                    )
+                }
             }
 
             items(state.groups.entries.toList(), key = { it.key }) { (group, groupFields) ->
@@ -120,13 +122,27 @@ fun InspectScreen(
             }
         }
 
-        HorizontalDivider(color = colors.outlineVariant)
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp)) {
-            Button(
-                onClick = onRemoveAll,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = MaterialTheme.shapes.medium,
-            ) {
+        StatusBarGlass()
+        GlassIconButton(
+            Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = "Back",
+            onClick = onBack,
+            floating = true,
+            modifier = Modifier.statusBarsPadding().padding(start = 16.dp, top = 12.dp),
+        )
+
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .fillMaxWidth()
+                .glassBar(MaterialTheme.shapes.extraLarge)
+                .padding(10.dp),
+        ) {
+            GlassButton(onClick = onRemoveAll, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(if (locationOnly) "Remove location" else "Remove all metadata")
             }
             Text(
@@ -134,38 +150,36 @@ fun InspectScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
             )
         }
     }
 }
 
 @Composable
-private fun LocationCallout(value: String) {
+private fun LocationCallout(value: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val hasCoordinates = '°' in value
-    Row(
-        Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(colors.tertiaryContainer)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    GlassCard(
+        modifier.padding(top = 18.dp).fillMaxWidth(),
+        tint = colors.tertiary.copy(alpha = if (isGlassDark()) 0.14f else 0.10f),
     ) {
-        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = colors.tertiary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Column {
-            Text(
-                if (hasCoordinates) value else "Location is embedded",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onTertiaryContainer,
-            )
-            Text(
-                "Anyone you share this photo with can see where it was taken",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onTertiaryContainer.copy(alpha = 0.75f),
-            )
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlowOrb(Icons.Rounded.LocationOn, colors.tertiary, size = 44.dp)
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    if (hasCoordinates) value else "Location is embedded",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Anyone you share this photo with can see where it was taken",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -179,9 +193,9 @@ internal fun StripOptions.keeps(field: ExifField): Boolean = when (level) {
 @Composable
 private fun FieldGroup(group: ExifGroup, fields: List<ExifField>, kept: (ExifField) -> Boolean) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(top = 28.dp)) {
+    Column(Modifier.padding(top = 26.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -197,23 +211,20 @@ private fun FieldGroup(group: ExifGroup, fields: List<ExifField>, kept: (ExifFie
 }
 
 /**
- * Label/value rows in one outlined card. Fields that [kept] marks are tagged, so it's clear they stay.
+ * Label/value rows in one glass card. Fields that [kept] marks are tagged, so it's clear they stay.
  * With [strikeValues], the card is tinted and every value struck through: these are gone from the photo.
  */
 @Composable
 internal fun FieldCard(fields: List<ExifField>, kept: (ExifField) -> Boolean = { false }, strikeValues: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val divider = if (strikeValues) colors.tertiary.copy(alpha = 0.18f) else colors.outlineVariant
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = if (strikeValues) colors.tertiaryContainer else colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, if (strikeValues) colors.tertiary.copy(alpha = 0.35f) else colors.outlineVariant),
+    val divider = if (strikeValues) colors.tertiary.copy(alpha = 0.16f) else colors.onSurface.copy(alpha = 0.07f)
+    GlassCard(
+        Modifier.fillMaxWidth(),
+        tint = if (strikeValues) colors.tertiary.copy(alpha = if (isGlassDark()) 0.12f else 0.08f) else Color.Unspecified,
     ) {
-        Column {
-            fields.forEachIndexed { index, field ->
-                if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = divider)
-                FieldRow(field, kept(field), strikeValues)
-            }
+        fields.forEachIndexed { index, field ->
+            if (index > 0) HorizontalDivider(Modifier.padding(start = 16.dp), color = divider)
+            FieldRow(field, kept(field), strikeValues)
         }
     }
 }
@@ -222,12 +233,19 @@ internal fun FieldCard(fields: List<ExifField>, kept: (ExifField) -> Boolean = {
 private fun FieldRow(field: ExifField, kept: Boolean, struck: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(0.4f)) {
             Text(field.label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            if (kept) Text("Kept", style = MaterialTheme.typography.labelSmall, color = colors.primary)
+            if (kept) {
+                Text(
+                    "KEPT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.primary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         Text(
@@ -239,24 +257,6 @@ private fun FieldRow(field: ExifField, kept: Boolean, struck: Boolean = false) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(0.6f),
         )
-    }
-}
-
-@Composable
-private fun Notice(icon: ImageVector, text: String) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(colors.surfaceContainer)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 

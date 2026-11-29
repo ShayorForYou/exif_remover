@@ -1,22 +1,14 @@
 package com.rozin.exifremover.ui
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.lazy.rememberLazyListState
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,46 +16,60 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocationOff
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +78,7 @@ import com.rozin.exifremover.core.GALLERY_FOLDER
 import com.rozin.exifremover.core.SaveMode
 import com.rozin.exifremover.core.SaveOutcome
 import com.rozin.exifremover.core.StripLevel
+import kotlinx.coroutines.launch
 
 @Composable
 fun ResultsScreen(
@@ -93,33 +100,36 @@ fun ResultsScreen(
     val removedBytes = remember(cleaned) { cleaned.sumOf { it.removedBytes } }
     val options = state.settings.strip
     val locationOnly = options.level == StripLevel.LOCATION
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     state.detail?.let { DetailSheet(it, onDismiss = onCloseDetail, onRetry = onRetry.takeIf { state.saved == null }) }
 
-    // Status bar inset on the frame, not the grid: inside the grid it scrolls away and content slides under the bar.
-    Column(Modifier.fillMaxSize().background(colors.background).statusBarsPadding()) {
+    Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(96.dp),
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            columns = GridCells.Adaptive(100.dp),
+            modifier = Modifier.fillMaxSize().glassSource(),
+            contentPadding = PaddingValues(
+                start = 20.dp, end = 20.dp, top = top + 64.dp,
+                bottom = bottom + if (cleaned.isNotEmpty()) FloatingBarClearance else 24.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    IconButton(onClick = onClose, modifier = Modifier.padding(top = 4.dp).offset(x = (-12).dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", modifier = Modifier.size(22.dp))
-                    }
-                    Spacer(Modifier.height(12.dp))
+                Column(Modifier.padding(start = 4.dp)) {
+                    SuccessOrb(success = cleaned.isNotEmpty())
+                    Spacer(Modifier.height(16.dp))
                     Text(
                         when {
                             cleaned.isEmpty() -> "Nothing cleaned"
                             locationOnly -> "Location removed"
                             else -> "All clean"
                         },
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.entrance(1),
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         when {
                             cleaned.isEmpty() -> "None of the photos could be cleaned."
@@ -128,48 +138,39 @@ fun ResultsScreen(
                             located > 0 -> "Location, camera and personal details have been removed."
                             else -> "Camera and personal details have been removed."
                         } + if (!locationOnly && options.keepDate && cleaned.isNotEmpty()) " The date taken was kept." else "",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = colors.onSurfaceVariant,
+                        modifier = Modifier.entrance(2),
                     )
                 }
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                // IntrinsicSize.Min gives every column the same height, so the dividers and values line up.
-                Row(
-                    Modifier
-                        .padding(top = 20.dp)
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(colors.surfaceContainerLow)
-                        .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.medium)
-                        .padding(vertical = 16.dp),
-                ) {
-                    Stat("${cleaned.size}", if (cleaned.size == 1) "Photo" else "Photos", colors.onSurface, Modifier.weight(1f))
-                    VerticalDivider(color = colors.outlineVariant)
-                    Stat(
-                        "$located", if (located == 1) "Location" else "Locations",
-                        if (located > 0) colors.tertiary else colors.onSurface, Modifier.weight(1f),
-                    )
-                    VerticalDivider(color = colors.outlineVariant)
-                    Stat(Formatter.formatShortFileSize(context, removedBytes), "Data removed", colors.onSurface, Modifier.weight(1f))
+                GlassCard(Modifier.entrance(3).padding(top = 22.dp).fillMaxWidth()) {
+                    // IntrinsicSize.Min gives every column the same height, so the dividers and values line up.
+                    Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 18.dp)) {
+                        Stat("${cleaned.size}", if (cleaned.size == 1) "Photo" else "Photos", colors.onSurface, Modifier.weight(1f))
+                        StatDivider()
+                        Stat(
+                            "$located", if (located == 1) "Location" else "Locations",
+                            if (located > 0) colors.tertiary else colors.onSurface, Modifier.weight(1f),
+                        )
+                        StatDivider()
+                        Stat(Formatter.formatShortFileSize(context, removedBytes), "Data removed", colors.onSurface, Modifier.weight(1f))
+                    }
                 }
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
                 AnimatedVisibility(state.saved != null) {
                     state.saved?.let { saved ->
-                        Notice(
+                        GlassNotice(
                             if (saved.trashed) Icons.Rounded.DeleteOutline else Icons.Rounded.Done,
                             saved.describe(),
-                            error = saved.failed > 0,
+                            Modifier.padding(top = 12.dp),
+                            tone = if (saved.failed > 0) Tone.ERROR else Tone.NEUTRAL,
                             action = saved.first?.let { first ->
-                                {
-                                    TextButton(onClick = { onView(first) }) {
-                                        Text("View", color = if (saved.failed > 0) colors.onErrorContainer else colors.onSurface)
-                                    }
-                                }
+                                { TextButton(onClick = { onView(first) }) { Text("View", color = colors.primary) } }
                             },
                         )
                     }
@@ -177,13 +178,14 @@ fun ResultsScreen(
             }
             if (state.consentDenied && state.saved == null) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Notice(
+                    GlassNotice(
                         Icons.Rounded.ErrorOutline,
                         "Originals weren't changed. Allow the edit to replace them, or keep them and save copies.",
-                        error = true,
+                        Modifier.padding(top = 12.dp),
+                        tone = Tone.ERROR,
                         action = {
                             TextButton(onClick = onSaveCopies, enabled = !state.saving) {
-                                Text("Save copies instead", color = colors.onErrorContainer)
+                                Text("Save copies instead", color = colors.primary)
                             }
                         },
                     )
@@ -191,10 +193,11 @@ fun ResultsScreen(
             }
             if (state.failed.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Notice(
+                    GlassNotice(
                         Icons.Rounded.ErrorOutline,
                         "${state.failed.size} couldn't be cleaned: ${state.failed.first().reason}",
-                        error = true,
+                        Modifier.padding(top = 12.dp),
+                        tone = Tone.ERROR,
                         // Once saved, a retry's new copies would never be saved, so it's only offered before.
                         action = if (state.saved == null) {
                             { RetryButton(state.retrying, onRetry) }
@@ -210,37 +213,47 @@ fun ResultsScreen(
                     if (single) "PHOTO" else "PHOTOS",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 2.dp, top = 20.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = 6.dp, top = 22.dp, bottom = 2.dp),
                 )
             }
             items(state.results) { result ->
-                ResultTile(result, Modifier.fillMaxWidth().aspectRatio(1f).clickable { onOpen(result) })
+                ResultTile(result, onClick = { onOpen(result) })
             }
         }
 
+        StatusBarGlass()
+        GlassIconButton(
+            Icons.Rounded.Close,
+            contentDescription = "Close",
+            onClick = onClose,
+            floating = true,
+            modifier = Modifier.statusBarsPadding().padding(start = 16.dp, top = 12.dp),
+        )
+
         if (cleaned.isNotEmpty()) {
-            HorizontalDivider(color = colors.outlineVariant)
             Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+                    .glassBar(MaterialTheme.shapes.extraLarge)
+                    .padding(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
-                    onClick = onShare,
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, colors.outlineVariant),
-                ) {
-                    Text("Share", color = colors.onSurface)
+                GlassButton(onClick = onShare, prominent = false, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Share")
                 }
-                // Saving no longer leaves the screen by itself, so Share stays one tap away; "Done" closes it.
-                Button(
+                // Saving doesn't leave the screen by itself, so Share stays one tap away; "Done" closes it.
+                GlassButton(
                     onClick = if (state.saved != null) onClose else onSave,
                     enabled = !state.saving && !state.retrying,
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.weight(1.3f),
                 ) {
                     when {
-                        state.saving -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        state.saving -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                         state.saved != null -> Text("Done")
                         else -> {
                             val replace = state.settings.saveMode == SaveMode.REPLACE
@@ -250,7 +263,8 @@ fun ResultsScreen(
                                     replace -> "Replace originals"
                                     single -> "Save copy"
                                     else -> "Save copies"
-                                }
+                                },
+                                maxLines = 1,
                             )
                         }
                     }
@@ -258,6 +272,25 @@ fun ResultsScreen(
             }
         }
     }
+}
+
+/** The result's headline mark; settles in softly. */
+@Composable
+private fun SuccessOrb(success: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 1f, stiffness = 300f)) }
+    GlowOrb(
+        if (success) Icons.Rounded.TaskAlt else Icons.Rounded.ErrorOutline,
+        if (success) colors.primary else colors.error,
+        size = 52.dp,
+        modifier = Modifier.graphicsLayer {
+            val scale = 0.9f + 0.1f * appear.value
+            scaleX = scale
+            scaleY = scale
+            alpha = appear.value
+        },
+    )
 }
 
 private fun SaveOutcome.describe(): String = buildList {
@@ -271,7 +304,7 @@ private fun SaveOutcome.describe(): String = buildList {
 @Composable
 private fun Stat(value: String, label: String, valueColor: Color, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 16.dp)) {
-        Text(value, style = MaterialTheme.typography.titleLarge, color = valueColor, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor, maxLines = 1)
         Spacer(Modifier.height(2.dp))
         Text(
             label,
@@ -284,24 +317,8 @@ private fun Stat(value: String, label: String, valueColor: Color, modifier: Modi
 }
 
 @Composable
-private fun Notice(icon: ImageVector, text: String, error: Boolean, action: (@Composable () -> Unit)? = null) {
-    val colors = MaterialTheme.colorScheme
-    val content = if (error) colors.error else colors.onSurfaceVariant
-    Column(
-        Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (error) colors.errorContainer else colors.surfaceContainer)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(text, style = MaterialTheme.typography.bodySmall, color = if (error) colors.onErrorContainer else colors.onSurface)
-        }
-        if (action != null) Box(Modifier.align(Alignment.End).offset(x = 8.dp)) { action() }
-    }
+private fun StatDivider() {
+    Box(Modifier.fillMaxHeight().width(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
 }
 
 @Composable
@@ -309,9 +326,9 @@ private fun RetryButton(retrying: Boolean, onRetry: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     TextButton(onClick = onRetry, enabled = !retrying) {
         if (retrying) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.onErrorContainer)
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.primary)
         } else {
-            Text("Retry", color = colors.onErrorContainer)
+            Text("Retry", color = colors.primary)
         }
     }
 }
@@ -325,7 +342,11 @@ private fun DetailSheet(detail: Detail, onDismiss: () -> Unit, onRetry: (() -> U
     val comparison = detail.comparison
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    ) {
         LazyColumn(state = list, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -334,9 +355,9 @@ private fun DetailSheet(detail: Detail, onDismiss: () -> Unit, onRetry: (() -> U
                         if (result is CleanResult.Cleaned) result.file else result.source,
                         maxPx = 320,
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(68.dp)
                             .clip(MaterialTheme.shapes.small)
-                            .border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small),
+                            .border(1.dp, colors.onSurface.copy(alpha = 0.08f), MaterialTheme.shapes.small),
                     )
                     Spacer(Modifier.width(16.dp))
                     Column {
@@ -348,7 +369,7 @@ private fun DetailSheet(detail: Detail, onDismiss: () -> Unit, onRetry: (() -> U
                                 comparison.removed.size == 1 -> "1 detail removed"
                                 else -> "${comparison.removed.size} details removed"
                             },
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
                         )
                         if (result is CleanResult.Cleaned) {
                             Text(
@@ -362,8 +383,8 @@ private fun DetailSheet(detail: Detail, onDismiss: () -> Unit, onRetry: (() -> U
             }
             when {
                 result is CleanResult.Failed -> item {
-                    Notice(
-                        Icons.Rounded.ErrorOutline, result.reason, error = true,
+                    GlassNotice(
+                        Icons.Rounded.ErrorOutline, result.reason, Modifier.padding(top = 16.dp), tone = Tone.ERROR,
                         action = onRetry?.let { retry -> { RetryButton(retrying = false) { retry(); onDismiss() } } },
                     )
                 }
@@ -382,13 +403,13 @@ private fun DetailSheet(detail: Detail, onDismiss: () -> Unit, onRetry: (() -> U
                         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             CountTile(
                                 removed.size, "Removed", Icons.Rounded.RemoveCircleOutline,
-                                accent = colors.tertiary, container = colors.tertiaryContainer,
+                                accent = colors.tertiary,
                                 modifier = Modifier.weight(1f),
                                 onClick = { scope.launch { list.animateScrollToItem(removedAt) }; Unit }.takeIf { removed.isNotEmpty() },
                             )
                             CountTile(
                                 kept.size, "Kept", Icons.Rounded.CheckCircleOutline,
-                                accent = colors.onSurface, container = colors.surfaceContainer,
+                                accent = colors.primary,
                                 modifier = Modifier.weight(1f),
                                 onClick = { scope.launch { list.animateScrollToItem(keptAt) }; Unit }.takeIf { kept.isNotEmpty() },
                             )
@@ -407,13 +428,19 @@ private fun DetailSheet(detail: Detail, onDismiss: () -> Unit, onRetry: (() -> U
                         item {
                             SheetSection(
                                 "Kept", kept.size, "Still in the cleaned copy",
-                                Icons.Rounded.CheckCircleOutline, colors.onSurface,
+                                Icons.Rounded.CheckCircleOutline, colors.primary,
                             )
                         }
                         item { FieldCard(kept) }
                     }
                     if (comparison.removed.isEmpty() && comparison.kept.isEmpty()) {
-                        item { Notice(Icons.Rounded.Done, "Any other hidden blocks (XMP, vendor data) were still cleared.", error = false) }
+                        item {
+                            GlassNotice(
+                                Icons.Rounded.Done,
+                                "Any other hidden blocks (XMP, vendor data) were still cleared.",
+                                Modifier.padding(top = 16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -451,32 +478,48 @@ private fun CountTile(
     label: String,
     icon: ImageVector,
     accent: Color,
-    container: Color,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier
-            .clip(MaterialTheme.shapes.medium)
-            .background(container)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .pressScale(interaction)
+            .glass(MaterialTheme.shapes.medium, accent.copy(alpha = 0.10f))
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
-            Text("$count", style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+            Text("$count", style = MaterialTheme.typography.headlineSmall, color = colors.onSurface)
             Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         }
     }
 }
 
 @Composable
-private fun ResultTile(result: CleanResult, modifier: Modifier) {
+private fun ResultTile(result: CleanResult, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Box(modifier.clip(MaterialTheme.shapes.small).border(1.dp, colors.outlineVariant, MaterialTheme.shapes.small)) {
+    val interaction = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.small
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .pressScale(interaction, pressed = 0.93f)
+            .clip(shape)
+            .border(1.dp, Color.White.copy(alpha = if (isGlassDark()) 0.10f else 0.6f), shape)
+            .clickable(interactionSource = interaction, indication = ripple(), onClick = onClick),
+    ) {
         when (result) {
             is CleanResult.Cleaned -> {
                 Thumbnail(result.file, maxPx = 320, modifier = Modifier.fillMaxSize())
@@ -484,17 +527,17 @@ private fun ResultTile(result: CleanResult, modifier: Modifier) {
                     Modifier.align(Alignment.TopEnd).padding(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    val scrim = Color.Black.copy(alpha = 0.5f)
+                    val scrim = Color.Black.copy(alpha = 0.42f)
                     if (result.reencoded) Pill("JPEG", null, scrim, Color.White)
                     if (result.hadLocation) Pill("", Icons.Rounded.LocationOff, scrim, Color.White)
                 }
             }
             is CleanResult.Failed -> Column(
-                Modifier.fillMaxSize().background(colors.surfaceContainer).padding(8.dp),
+                Modifier.fillMaxSize().glass(shape, colors.error.copy(alpha = 0.10f)).padding(8.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = colors.error, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.height(4.dp))
                 Text("Failed", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
             }
@@ -504,35 +547,35 @@ private fun ResultTile(result: CleanResult, modifier: Modifier) {
 
 @Composable
 fun WorkingScreen(done: Int, total: Int, onCancel: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { if (total == 0) 0f else done / total.toFloat() },
-                modifier = Modifier.size(96.dp),
-                strokeWidth = 3.dp,
-                trackColor = MaterialTheme.colorScheme.outlineVariant,
+        Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+            LiquidRing(
+                if (total == 0) 0f else done / total.toFloat(),
+                Modifier.fillMaxSize(),
+                indeterminate = total <= 1,
             )
-            Text(
-                if (total > 1) "$done/$total" else "",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            if (total > 1) {
+                Text("$done/$total", style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+            } else {
+                Icon(Icons.Rounded.LocationOff, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(26.dp))
+            }
         }
         Spacer(Modifier.height(28.dp))
-        Text("Removing hidden data…", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(6.dp))
+        Text("Removing hidden data…", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
         Text(
             "Location, camera and personal details are being stripped.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(28.dp))
         // Nothing is saved until the results screen, so stopping here leaves every original untouched.
-        TextButton(onClick = onCancel) { Text("Cancel", color = MaterialTheme.colorScheme.onSurface) }
+        TextButton(onClick = onCancel) { Text("Cancel", color = colors.onSurface) }
     }
 }

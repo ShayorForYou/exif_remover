@@ -1,53 +1,18 @@
 package com.rozin.exifremover.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.ripple
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.runtime.remember
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.RestoreFromTrash
-import androidx.compose.ui.semantics.stateDescription
-import com.rozin.exifremover.core.Settings
-import com.rozin.exifremover.core.StripLevel
-import com.rozin.exifremover.core.StripOptions
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,7 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -70,36 +35,53 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rozin.exifremover.core.GALLERY_FOLDER
 import com.rozin.exifremover.core.SaveMode
+import com.rozin.exifremover.core.Settings
+import com.rozin.exifremover.core.StripLevel
+import com.rozin.exifremover.core.StripOptions
 import com.rozin.exifremover.core.ThemeMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -118,120 +100,136 @@ fun HomeScreen(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.entrance(0), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Shield, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text("EXIF Remover", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.weight(1f))
-            ThemeSwitch(themeMode, onThemeModeChange)
-        }
-
-        Spacer(Modifier.height(48.dp))
-        Text("Post the photo,\nnot your location.", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Remove GPS, camera details and other hidden data before a photo leaves your phone.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(32.dp))
-        Button(
-            onClick = onChoosePhotos,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Choose photos", style = MaterialTheme.typography.titleSmall)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "One photo to review its details, or several to clean at once.",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-
-        SectionLabel("Remove", hint = "tap to keep")
-        RemoveChips(settings.strip) { onSettingsChange(settings.copy(strip = it)) }
-
-        SectionLabel("Saving")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OptionCard(
-                icon = Icons.Outlined.ContentCopy,
-                title = "Save a copy",
-                subtitle = "Keep the original",
-                selected = settings.saveMode == SaveMode.COPY,
-                onClick = { onSettingsChange(settings.copy(saveMode = SaveMode.COPY)) },
-                modifier = Modifier.weight(1f),
-            )
-            OptionCard(
-                icon = Icons.Outlined.SwapHoriz,
-                title = "Replace",
-                subtitle = "Clean it in place",
-                selected = settings.saveMode == SaveMode.REPLACE,
-                onClick = { onSettingsChange(settings.copy(saveMode = SaveMode.REPLACE)) },
-                modifier = Modifier.weight(1f),
+            LiquidSegmented(
+                segments = listOf(
+                    Segment(ThemeMode.SYSTEM, icon = Icons.Outlined.BrightnessAuto, description = "Match device theme"),
+                    Segment(ThemeMode.LIGHT, icon = Icons.Outlined.LightMode, description = "Light theme"),
+                    Segment(ThemeMode.DARK, icon = Icons.Outlined.DarkMode, description = "Dark theme"),
+                ),
+                selected = themeMode,
+                onSelect = onThemeModeChange,
+                modifier = Modifier.width(126.dp),
+                height = 40.dp,
+                inset = 3.dp,
             )
         }
-        Text(
-            when {
-                settings.saveMode == SaveMode.COPY -> "Copies are saved to Pictures/$GALLERY_FOLDER."
-                settings.trashOriginals -> "Pick from your photos. Android asks before moving originals to Trash."
-                else -> "Pick from your photos. Android asks before each edit."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp, start = 2.dp),
-        )
-        AnimatedVisibility(settings.saveMode == SaveMode.REPLACE, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column {
-                HorizontalDivider(Modifier.padding(vertical = 20.dp), color = colors.outlineVariant)
-                ToggleRow(
-                    icon = Icons.Outlined.RestoreFromTrash,
-                    title = "Keep originals in Trash",
-                    subtitle = "Restorable for 30 days. Off overwrites them.",
-                    checked = settings.trashOriginals,
-                    onChange = { onSettingsChange(settings.copy(trashOriginals = it)) },
+
+        Column(Modifier.entrance(1).padding(start = 4.dp, top = 44.dp)) {
+            Text("Post the photo,\nnot your location.", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Remove GPS, camera details and other hidden data before a photo leaves your phone.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+            )
+        }
+
+        Column(Modifier.entrance(2).padding(top = 28.dp)) {
+            GlassButton(onClick = onChoosePhotos, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Choose photos")
+            }
+            Text(
+                "One photo to review its details, or several to clean at once.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+        }
+
+        Column(Modifier.entrance(3)) {
+            SectionHeader("Remove", hint = "switch off to keep")
+            RemoveOptions(settings.strip) { onSettingsChange(settings.copy(strip = it)) }
+        }
+
+        Column(Modifier.entrance(4)) {
+            SectionHeader("Saving")
+            LiquidSegmented(
+                segments = listOf(
+                    Segment(SaveMode.COPY, "Save a copy", Icons.Outlined.ContentCopy),
+                    Segment(SaveMode.REPLACE, "Replace", Icons.Outlined.SwapHoriz),
+                ),
+                selected = settings.saveMode,
+                onSelect = { onSettingsChange(settings.copy(saveMode = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                height = 52.dp,
+            )
+            AnimatedContent(
+                targetState = when {
+                    settings.saveMode == SaveMode.COPY -> "The original stays. Clean copies go to Pictures/$GALLERY_FOLDER."
+                    settings.trashOriginals -> "Cleaned in place. Android asks before moving originals to Trash."
+                    else -> "Cleaned in place. Android asks before each edit."
+                },
+                transitionSpec = { sequentialFade() using SizeTransform(clip = false) { _, _ -> tween(MOTION_MS) } },
+                label = "saveSummary",
+            ) { text ->
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 6.dp, end = 6.dp),
+                )
+            }
+            AnimatedVisibility(
+                settings.saveMode == SaveMode.REPLACE,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                GlassCard(Modifier.padding(top = 12.dp).fillMaxWidth()) {
+                    SwitchRow(
+                        icon = Icons.Outlined.RestoreFromTrash,
+                        title = "Keep originals in Trash",
+                        subtitle = "Restorable for 30 days. Off overwrites them.",
+                        checked = settings.trashOriginals,
+                        onChange = { onSettingsChange(settings.copy(trashOriginals = it)) },
+                    )
+                }
+            }
+        }
+
+        Column(Modifier.entrance(5)) {
+            SectionHeader("Quickest way to post")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 18.dp), verticalAlignment = Alignment.Top) {
+                    Step(Icons.Outlined.Image, "Gallery")
+                    StepArrow()
+                    Step(Icons.Outlined.Share, "Share")
+                    StepArrow()
+                    Step(Icons.Outlined.Shield, "Strip &\nshare", highlighted = true)
+                    StepArrow()
+                    Step(Icons.Outlined.Public, "Any app")
+                }
+                Text(
+                    "Share from any gallery app to \"Strip & share\". The share sheet reopens with the clean copy.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp),
                 )
             }
         }
-        HorizontalDivider(Modifier.padding(top = 20.dp), color = colors.outlineVariant)
-
-        SectionLabel("Quickest way to post")
-        Row(verticalAlignment = Alignment.Top) {
-            Step(Icons.Outlined.Image, "Gallery")
-            StepArrow()
-            Step(Icons.Outlined.Share, "Share")
-            StepArrow()
-            Step(Icons.Outlined.Shield, "Strip &\nshare", highlighted = true)
-            StepArrow()
-            Step(Icons.Outlined.Public, "Any app")
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            "Share from any gallery app to \"Strip & share\". The share sheet reopens with the clean copy.",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
     }
 }
 
 /**
- * What cleaning takes out, as chips: checked ones go, outlined ones stay; tap to switch. Location always goes, it's
- * the point of the app. Date and rotation are only separate choices while camera and personal details go too:
- * with those kept, everything but GPS stays anyway.
+ * What cleaning takes out, as switches in one glass card: on means it goes. Location always goes, it's the point of
+ * the app. Date and rotation are only separate choices while camera and personal details go too: with those kept,
+ * everything but GPS stays anyway.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RemoveChips(options: StripOptions, onChange: (StripOptions) -> Unit) {
+private fun RemoveOptions(options: StripOptions, onChange: (StripOptions) -> Unit) {
+    val colors = MaterialTheme.colorScheme
     val everything = options.level == StripLevel.ALL
-    // Tapping the locked chip explains itself in place of the summary for a moment, instead of a toast.
+    // Tapping the locked row explains itself in place of the summary for a moment, instead of a toast.
     var lockedTapped by remember { mutableIntStateOf(0) }
     var showLockedHint by remember { mutableStateOf(false) }
     LaunchedEffect(lockedTapped) {
@@ -241,39 +239,38 @@ private fun RemoveChips(options: StripOptions, onChange: (StripOptions) -> Unit)
         showLockedHint = false
     }
     Column(Modifier.fillMaxWidth()) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            RemoveChip(Icons.Outlined.LocationOn, "Location", removed = true, locked = true) { lockedTapped++ }
-            RemoveChip(Icons.Outlined.PhoneAndroid, "Camera & personal", removed = everything) {
-                onChange(options.copy(level = if (everything) StripLevel.LOCATION else StripLevel.ALL))
-            }
-        }
-        // The two finer choices live on their own row that unfolds from under the chips like a drawer. Items popping
-        // in and out of a wrapping row made the whole row reflow, which is what read as a jump.
-        AnimatedVisibility(
-            visible = everything,
-            enter = expandVertically(tween(MOTION_MS), expandFrom = Alignment.Top) +
-                fadeIn(tween(MOTION_MS / 2, delayMillis = MOTION_MS / 2)),
-            exit = fadeOut(tween(MOTION_MS / 2)) +
-                shrinkVertically(tween(MOTION_MS, delayMillis = MOTION_MS / 4), shrinkTowards = Alignment.Top),
-        ) {
-            FlowRow(
-                Modifier.padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        GlassCard(Modifier.fillMaxWidth()) {
+            LockedRow { lockedTapped++ }
+            RowDivider()
+            SwitchRow(
+                icon = Icons.Outlined.PhoneAndroid,
+                title = "Camera & personal",
+                subtitle = "Device, lens, settings, author",
+                checked = everything,
+                onChange = { onChange(options.copy(level = if (it) StripLevel.ALL else StripLevel.LOCATION)) },
+            )
+            // The finer choices unfold from under their parent like a drawer.
+            AnimatedVisibility(
+                visible = everything,
+                enter = expandVertically(tween(MOTION_MS), expandFrom = Alignment.Top) +
+                    fadeIn(tween(MOTION_MS / 2, delayMillis = MOTION_MS / 2)),
+                exit = fadeOut(tween(MOTION_MS / 2)) +
+                    shrinkVertically(tween(MOTION_MS, delayMillis = MOTION_MS / 4), shrinkTowards = Alignment.Top),
             ) {
-                RemoveChip(Icons.Outlined.Event, "Date taken", removed = !options.keepDate) {
-                    onChange(options.copy(keepDate = !options.keepDate))
-                }
-                RemoveChip(Icons.Outlined.ScreenRotation, "Rotation", removed = !options.keepOrientation) {
-                    onChange(options.copy(keepOrientation = !options.keepOrientation))
+                Column {
+                    RowDivider()
+                    SwitchRow(Icons.Outlined.Event, "Date taken", "When the photo was shot", checked = !options.keepDate) {
+                        onChange(options.copy(keepDate = !it))
+                    }
+                    RowDivider()
+                    SwitchRow(Icons.Outlined.ScreenRotation, "Rotation", "Which way is up", checked = !options.keepOrientation) {
+                        onChange(options.copy(keepOrientation = !it))
+                    }
                 }
             }
         }
-        // Sized to the sentence, so a one-line summary leaves no blank line above the next section. When the line
-        // count changes the height eases over (no snap), and the old text is gone before the new one shows.
+        // Sized to the sentence; when the line count changes the height eases over, and the old text is gone
+        // before the new one shows.
         AnimatedContent(
             targetState = if (showLockedHint) "Location is always removed, that's the point of the app." else removeSummary(options),
             transitionSpec = { sequentialFade() using SizeTransform(clip = false) { _, _ -> tween(MOTION_MS) } },
@@ -282,20 +279,17 @@ private fun RemoveChips(options: StripOptions, onChange: (StripOptions) -> Unit)
             Text(
                 text,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, start = 2.dp),
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp, start = 6.dp, end = 6.dp),
             )
         }
     }
 }
 
 /** Fades the old content out, then the new one in, so the two never show on top of each other. */
-private fun sequentialFade(scaled: Boolean = false): ContentTransform {
+private fun sequentialFade(): ContentTransform {
     val half = MOTION_MS / 2
-    val enter = fadeIn(tween(half, delayMillis = half)) +
-        if (scaled) scaleIn(tween(half, delayMillis = half), initialScale = 0.6f) else EnterTransition.None
-    val exit = fadeOut(tween(half)) + if (scaled) scaleOut(tween(half), targetScale = 0.6f) else ExitTransition.None
-    return enter togetherWith exit
+    return fadeIn(tween(half, delayMillis = half)) togetherWith fadeOut(tween(half))
 }
 
 private fun removeSummary(options: StripOptions): String {
@@ -308,224 +302,93 @@ private fun removeSummary(options: StripOptions): String {
     }
 }
 
-/**
- * A toggle chip in the Material filter-chip idiom: when [removed], its icon turns into a check. Pressing shrinks it
- * slightly under the finger, and each toggle ticks. A [locked] chip can't change; tapping it gives it a small
- * shake and a reject buzz instead, then calls [onClick] so the screen can say why.
- */
+/** Location: always on. Tapping gives a small shake and a reject buzz, then [onTap] lets the screen say why. */
 @Composable
-private fun RemoveChip(icon: ImageVector, label: String, removed: Boolean, locked: Boolean = false, onClick: () -> Unit) {
+private fun LockedRow(onTap: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) PRESSED_SCALE else 1f, label = "chipScale")
     val shake = remember { Animatable(0f) }
-    // Fill, outline and text move together on one clock, so the outline doesn't snap ahead of the fill.
-    val container by animateColorAsState(if (removed) colors.onSurface else Color.Transparent, tween(MOTION_MS), label = "chip")
-    val content by animateColorAsState(if (removed) colors.surface else colors.onSurfaceVariant, tween(MOTION_MS), label = "chipContent")
-    val outline by animateColorAsState(if (removed) colors.onSurface else colors.outlineVariant, tween(MOTION_MS), label = "chipOutline")
-
-    val input = if (locked) {
-        Modifier
-            .clickable(interactionSource = interaction, indication = ripple(), role = Role.Button) {
-                haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                scope.launch {
-                    for (x in SHAKE_STEPS) shake.animateTo(x, tween(SHAKE_STEP_MS))
-                }
-                onClick()
-            }
-            .semantics { stateDescription = "Always removed" }
-    } else {
-        Modifier.toggleable(value = removed, interactionSource = interaction, indication = ripple(), role = Role.Checkbox) {
-            haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-            onClick()
-        }
-    }
     Row(
         Modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                translationX = shake.value * density
+            .fillMaxWidth()
+            .clickable(role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                scope.launch { for (x in SHAKE_STEPS) shake.animateTo(x, tween(SHAKE_STEP_MS)) }
+                onTap()
             }
-            .height(36.dp)
-            .clip(CircleShape)
-            .background(container)
-            .border(1.dp, outline, CircleShape)
-            .then(input)
-            .padding(horizontal = 12.dp),
+            .semantics { stateDescription = "Always removed" }
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .graphicsLayer { translationX = shake.value * density },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Swapping the icon for a check is what tells people the chip is a switch, not a label.
-        AnimatedContent(
-            targetState = removed && !locked,
-            transitionSpec = { sequentialFade(scaled = true) },
-            label = "chipIcon",
-        ) { checked ->
-            Icon(
-                if (checked) Icons.Rounded.Check else icon,
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(16.dp),
-            )
+        RowIcon(Icons.Rounded.LocationOn, colors.tertiary)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Location", style = MaterialTheme.typography.titleSmall)
+            Text("GPS coordinates · always removed", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
-        if (locked) {
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = content.copy(alpha = 0.6f), modifier = Modifier.size(12.dp))
+        Box(Modifier.width(51.dp), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Lock, contentDescription = null, tint = colors.outline, modifier = Modifier.size(16.dp))
         }
     }
 }
 
-private const val PRESSED_SCALE = 0.96f
-/** One duration for every part of a chip toggle, so fill, icon, text and layout finish together. */
-private const val MOTION_MS = 240
-private const val LOCKED_HINT_MS = 2500L
-/** Horizontal offsets in dp for the locked chip's "no" shake. */
-private val SHAKE_STEPS = floatArrayOf(-6f, 6f, -4f, 4f, 0f)
-private const val SHAKE_STEP_MS = 45
-
 /** A setting with a switch; the whole row toggles it, which also gives screen readers one control to announce. */
 @Composable
-private fun ToggleRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // The row takes the tap, but the feedback is the switch's own round ripple: a full-bleed highlight on an
-    // unpadded row reads as a hard-edged flash.
-    val interaction = remember { MutableInteractionSource() }
+    val haptics = LocalHapticFeedback.current
     Row(
         Modifier
             .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                interactionSource = interaction,
-                indication = null,
-                role = Role.Switch,
-                onValueChange = onChange,
-            ),
+            .toggleable(value = checked, interactionSource = null, indication = ripple(), role = Role.Switch) {
+                haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onChange(it)
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+        RowIcon(icon, colors.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = null, interactionSource = interaction)
+        LiquidSwitch(checked)
     }
 }
 
-/** Three-way System / Light / Dark switch. The choice is saved by the caller. */
+/** A plain leading icon, in a fixed slot so titles line up. */
 @Composable
-private fun ThemeSwitch(mode: ThemeMode, onChange: (ThemeMode) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .clip(CircleShape)
-            .border(1.dp, colors.outlineVariant, CircleShape)
-            .padding(3.dp),
-    ) {
-        listOf(
-            Triple(ThemeMode.SYSTEM, Icons.Outlined.BrightnessAuto, "Match device theme"),
-            Triple(ThemeMode.LIGHT, Icons.Outlined.LightMode, "Light theme"),
-            Triple(ThemeMode.DARK, Icons.Outlined.DarkMode, "Dark theme"),
-        ).forEach { (option, icon, description) ->
-            val selected = option == mode
-            val background by animateColorAsState(if (selected) colors.onSurface else Color.Transparent, label = "themeBg")
-            val tint by animateColorAsState(if (selected) colors.surface else colors.onSurfaceVariant, label = "themeTint")
-            Box(
-                Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(background)
-                    .selectable(selected = selected, role = Role.RadioButton) { onChange(option) }
-                    .semantics { contentDescription = description },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-            }
-        }
+private fun RowIcon(icon: ImageVector, tint: Color) {
+    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
-private fun SectionLabel(text: String, hint: String? = null) {
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.padding(start = 2.dp, top = 36.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-        if (hint != null) {
-            Text(" · $hint", style = MaterialTheme.typography.labelSmall, color = colors.outline)
-        }
-    }
+private fun RowDivider() {
+    HorizontalDivider(Modifier.padding(start = 54.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
 }
 
-@Composable
-private fun OptionCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    val borderColor by animateColorAsState(if (selected) colors.onSurface else colors.outlineVariant, label = "border")
-    Surface(
-        onClick = onClick,
-        modifier = modifier.border(if (selected) 1.5.dp else 1.dp, borderColor, MaterialTheme.shapes.medium),
-        shape = MaterialTheme.shapes.medium,
-        color = colors.surfaceContainerLow,
-    ) {
-        Box(Modifier.padding(14.dp)) {
-            Column {
-                Icon(
-                    icon, contentDescription = null,
-                    tint = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-            RadioDot(selected, Modifier.align(Alignment.TopEnd))
-        }
-    }
-}
-
-@Composable
-private fun RadioDot(selected: Boolean, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        modifier
-            .size(16.dp)
-            .clip(CircleShape)
-            .border(1.5.dp, if (selected) colors.onSurface else colors.outline, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) Box(Modifier.size(8.dp).clip(CircleShape).background(colors.onSurface))
-    }
-}
+private const val MOTION_MS = 260
+private const val LOCKED_HINT_MS = 2500L
+/** Horizontal offsets in dp for the locked row's "no" shake. */
+private val SHAKE_STEPS = floatArrayOf(-6f, 6f, -4f, 4f, 0f)
+private const val SHAKE_STEP_MS = 45
 
 @Composable
 private fun RowScope.Step(icon: ImageVector, label: String, highlighted: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(if (highlighted) colors.onSurface else Color.Transparent)
-                .border(1.dp, if (highlighted) colors.onSurface else colors.outlineVariant, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
+        val orb = if (highlighted) Modifier.clip(CircleShape).background(colors.primary) else Modifier.glass(CircleShape)
+        Box(Modifier.size(40.dp).then(orb), contentAlignment = Alignment.Center) {
             Icon(
                 icon, contentDescription = null,
-                tint = if (highlighted) colors.surface else colors.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                tint = if (highlighted) colors.onPrimary else colors.onSurfaceVariant,
+                modifier = Modifier.size(19.dp),
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
@@ -541,6 +404,6 @@ private fun StepArrow() {
         Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.outline,
-        modifier = Modifier.padding(top = 12.dp).size(14.dp),
+        modifier = Modifier.padding(top = 14.dp).size(14.dp),
     )
 }

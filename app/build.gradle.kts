@@ -14,8 +14,8 @@ android {
         // 30: MediaStore.createWriteRequest, the consent dialog for replacing originals in place.
         minSdk = 30
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     // CI signs releases with the key from repository secrets (see .github/workflows/release.yml). Without these
@@ -69,6 +69,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.exifinterface)
+    // Backdrop blur for the floating glass bars (RenderEffect on Android 12+, a translucent tint below).
+    implementation(libs.haze)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.compose.ui.tooling)

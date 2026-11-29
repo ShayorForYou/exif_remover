@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +56,7 @@ import com.rozin.exifremover.ui.AppTheme
 import com.rozin.exifremover.ui.CleanState
 import com.rozin.exifremover.ui.CleanViewModel
 import com.rozin.exifremover.ui.GalleryScreen
+import com.rozin.exifremover.ui.GlassBackdrop
 import com.rozin.exifremover.ui.GalleryState
 import com.rozin.exifremover.ui.GalleryViewModel
 import com.rozin.exifremover.ui.HomeScreen
@@ -308,6 +310,9 @@ private fun App(
     // Back from the progress screen cancels the batch, same as its Cancel button.
     BackHandler(enabled = state !is CleanState.Idle, onBack = viewModel::reset)
 
+    // The aurora drifts only behind screens without blurred bars over moving content, so blur isn't redone per frame.
+    val calmBackdrop = screen === SplashRoute || state is CleanState.Idle && screen !== GalleryRoute || state is CleanState.Working
+    GlassBackdrop(animated = calmBackdrop) {
     AnimatedContent(
         targetState = screen,
         contentKey = {
@@ -317,11 +322,11 @@ private fun App(
                 else -> it::class
             }
         },
-        // Fade through: the old screen is gone before the new one appears. Fading both at once (with the default
-        // springs the outgoing screen lingered) left two layers of text and buttons on top of each other.
+        // Fade through: the old screen is gone before the new one appears, and the new one settles in from slightly
+        // smaller on a soft spring, like a glass pane coming forward. Overlapping both left two layers of text.
         transitionSpec = {
             (fadeIn(tween(SCREEN_IN_MS, delayMillis = SCREEN_OUT_MS)) +
-                scaleIn(tween(SCREEN_IN_MS, delayMillis = SCREEN_OUT_MS), initialScale = 0.98f)) togetherWith
+                scaleIn(spring(dampingRatio = 1f, stiffness = 400f), initialScale = 0.985f)) togetherWith
                 fadeOut(tween(SCREEN_OUT_MS))
         },
         label = "screen",
@@ -379,5 +384,6 @@ private fun App(
                 },
             )
         }
+    }
     }
 }

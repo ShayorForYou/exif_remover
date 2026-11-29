@@ -1,31 +1,20 @@
 package com.rozin.exifremover.ui
 
 import android.net.Uri
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,10 +22,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,40 +36,54 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rozin.exifremover.core.LibraryAccess
 import com.rozin.exifremover.core.LibraryPhoto
 import com.rozin.exifremover.core.SaveMode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
-/** In-app photo grid: albums, multi-select, then clean the chosen photos as copies or in place. */
+/** In-app photo grid under a floating glass header: albums, multi-select, then clean the chosen photos. */
 @Composable
 fun GalleryScreen(
     state: GalleryState,
@@ -93,136 +99,160 @@ fun GalleryScreen(
     onClean: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
     val grid = rememberLazyGridState()
-    Column(Modifier.fillMaxSize().background(colors.background)) {
-        Row(
-            Modifier.statusBarsPadding().padding(start = 8.dp, end = 12.dp, top = 4.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
-            Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                Text("Choose photos", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    when {
-                        state.selected.isEmpty() -> when (saveMode) {
-                            SaveMode.COPY -> "Clean copies are saved separately"
-                            SaveMode.REPLACE -> "Originals are cleaned in place"
-                        }
-                        state.atLimit -> "${state.selected.size} selected · limit reached"
-                        else -> "${state.selected.size} selected"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            AnimatedVisibility(state.canSelectMore, enter = fadeIn(), exit = fadeOut()) {
-                // Spell out the cap when it would cut the album short.
-                val everything = state.selectableCount == state.visible.count { it.uri !in state.selected }
-                TextButton(onClick = onSelectAll) {
-                    Text(if (everything) "Select all" else "Select ${state.selectableCount}", color = colors.onSurface)
+    // The grid scrolls under the header, so its first row starts below wherever the header ends.
+    var headerHeight by remember { mutableStateOf(140.dp) }
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    Box(Modifier.fillMaxSize()) {
+        when {
+            state.loading -> CircularProgressIndicator(
+                Modifier.align(Alignment.Center).size(28.dp),
+                strokeWidth = 2.dp,
+                color = colors.primary,
+            )
+            state.visible.isEmpty() -> Text(
+                when {
+                    state.onlyLocated && state.checking -> "Checking photos for a location…"
+                    state.onlyLocated -> "No photos with a location here"
+                    else -> "No photos here"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(top = headerHeight / 2),
+            )
+            else -> LazyVerticalGrid(
+                columns = GridCells.Adaptive(104.dp),
+                state = grid,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassSource()
+                    .dragToSelect(grid, state.visible, state.selected, onDragSelect),
+                contentPadding = PaddingValues(
+                    start = 3.dp, end = 3.dp, top = headerHeight + 6.dp,
+                    bottom = bottom + if (state.selected.isNotEmpty()) FloatingBarClearance else 16.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                items(state.visible, key = { it.uri.toString() }) { photo ->
+                    PhotoCell(
+                        photo,
+                        selected = photo.uri in state.selected,
+                        enabled = photo.uri in state.selected || !state.atLimit,
+                        located = photo.uri in state.located,
+                    ) { onToggle(photo) }
                 }
-            }
-            AnimatedVisibility(state.selected.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
-                TextButton(onClick = onClear) { Text("Clear", color = colors.onSurfaceVariant) }
             }
         }
 
-        if (state.albums.size > 1 || state.locationAvailable) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
+                .glassBar(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+                .statusBarsPadding(),
+        ) {
+            Row(
+                Modifier.padding(start = 14.dp, end = 10.dp, top = 8.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (state.locationAvailable) {
-                    item(key = "located") {
-                        LocationChip(state.locatedInAlbum, state.onlyLocated, state.checking, onToggleLocated)
+                GlassIconButton(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", onClick = onBack)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text("Choose photos", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        when {
+                            state.selected.isEmpty() -> when (saveMode) {
+                                SaveMode.COPY -> "Clean copies are saved separately"
+                                SaveMode.REPLACE -> "Originals are cleaned in place"
+                            }
+                            state.atLimit -> "${state.selected.size} selected · limit reached"
+                            else -> "${state.selected.size} selected"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                AnimatedVisibility(state.canSelectMore, enter = fadeIn(), exit = fadeOut()) {
+                    // Spell out the cap when it would cut the album short.
+                    val everything = state.selectableCount == state.visible.count { it.uri !in state.selected }
+                    TextButton(onClick = onSelectAll) {
+                        Text(if (everything) "Select all" else "Select ${state.selectableCount}", color = colors.primary)
+                    }
+                }
+                AnimatedVisibility(state.selected.isNotEmpty(), enter = fadeIn(), exit = fadeOut()) {
+                    TextButton(onClick = onClear) { Text("Clear", color = colors.onSurfaceVariant) }
+                }
+            }
+
+            if (state.albums.size > 1 || state.locationAvailable) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (state.locationAvailable) {
+                        item(key = "located") {
+                            LocationChip(state.locatedInAlbum, state.onlyLocated, state.checking, onToggleLocated)
+                        }
+                        if (state.albums.size > 1) {
+                            item(key = "divider") {
+                                Box(Modifier.size(width = 1.dp, height = 20.dp).background(colors.onSurface.copy(alpha = 0.12f)))
+                            }
+                        }
                     }
                     if (state.albums.size > 1) {
-                        item(key = "divider") { VerticalDivider(Modifier.height(20.dp), color = colors.outlineVariant) }
+                        item(key = "all") { AlbumChip("All photos", state.photos.size, state.album == null) { onAlbum(null) } }
+                        items(state.albums, key = { it.id }) { album ->
+                            AlbumChip(album.name, album.count, state.album == album.id) { onAlbum(album.id) }
+                        }
                     }
                 }
-                if (state.albums.size > 1) {
-                    item(key = "all") { AlbumChip("All photos", state.photos.size, state.album == null) { onAlbum(null) } }
-                    items(state.albums, key = { it.id }) { album ->
-                        AlbumChip(album.name, album.count, state.album == album.id) { onAlbum(album.id) }
-                    }
-                }
+            } else {
+                Spacer(Modifier.height(12.dp))
             }
-        } else {
-            Spacer(Modifier.height(12.dp))
-        }
 
-        if (state.access == LibraryAccess.PARTIAL) {
-            Row(
-                Modifier
-                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .background(colors.surfaceContainer)
-                    .padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "Only photos you've allowed are shown",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onAddMore) { Text("Add more", color = colors.onSurface) }
-            }
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), strokeWidth = 2.dp)
-                state.visible.isEmpty() -> Text(
-                    when {
-                        state.onlyLocated && state.checking -> "Checking photos for a location…"
-                        state.onlyLocated -> "No photos with a location here"
-                        else -> "No photos here"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                else -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(104.dp),
-                    state = grid,
-                    modifier = Modifier.dragToSelect(grid, state.visible, state.selected, onDragSelect),
-                    contentPadding = PaddingValues(start = 2.dp, end = 2.dp, bottom = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    items(state.visible, key = { it.uri.toString() }) { photo ->
-                        PhotoCell(
-                            photo,
-                            selected = photo.uri in state.selected,
-                            enabled = photo.uri in state.selected || !state.atLimit,
-                            located = photo.uri in state.located,
-                        ) { onToggle(photo) }
-                    }
-                }
-            }
-        }
-
-        AnimatedVisibility(state.selected.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column {
-                HorizontalDivider(color = colors.outlineVariant)
-                Button(
-                    onClick = onClean,
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
+            if (state.access == LibraryAccess.PARTIAL) {
+                Row(
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                         .fillMaxWidth()
-                        .height(52.dp),
-                    shape = MaterialTheme.shapes.medium,
+                        .glass(MaterialTheme.shapes.small)
+                        .padding(start = 14.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val n = state.selected.size
-                    Text(if (n == 1) "Clean 1 photo" else "Clean $n photos")
+                    Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Only photos you've allowed are shown",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onAddMore) { Text("Add more", color = colors.primary) }
                 }
+            }
+        }
+
+        AnimatedVisibility(
+            state.selected.isNotEmpty(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it / 2 } + fadeIn(),
+            exit = slideOutVertically { it / 2 } + fadeOut(),
+        ) {
+            GlassButton(
+                onClick = onClean,
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .fillMaxWidth(),
+            ) {
+                val n = state.selected.size
+                Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (n == 1) "Clean 1 photo" else "Clean $n photos")
             }
         }
     }
@@ -258,18 +288,20 @@ private fun LocationChip(count: Int, active: Boolean, checking: Boolean, onClick
     }
 }
 
+/** Glass capsule; the active one fills with the accent colour. */
 @Composable
 private fun Chip(active: Boolean, onClick: () -> Unit, content: @Composable RowScope.(Color) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val container by animateColorAsState(if (active) colors.onSurface else Color.Transparent, label = "chip")
-    val text by animateColorAsState(if (active) colors.surface else colors.onSurfaceVariant, label = "chipText")
+    val interaction = remember { MutableInteractionSource() }
+    val fill by animateColorAsState(if (active) colors.primary else Color.Transparent, label = "chip")
+    val text by animateColorAsState(if (active) colors.onPrimary else colors.onSurface, label = "chipText")
     Row(
         Modifier
-            .clip(CircleShape)
-            .background(container)
-            .border(1.dp, if (active) colors.onSurface else colors.outlineVariant, CircleShape)
-            .selectable(selected = active, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .pressScale(interaction, pressed = 0.92f)
+            .glass(CircleShape)
+            .background(fill, CircleShape)
+            .selectable(selected = active, interactionSource = interaction, indication = ripple(), role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         content(text)
@@ -279,12 +311,17 @@ private fun Chip(active: Boolean, onClick: () -> Unit, content: @Composable RowS
 @Composable
 private fun PhotoCell(photo: LibraryPhoto, selected: Boolean, enabled: Boolean, located: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    // Selected photos shrink into a rounded tile, like the system photo picker.
-    val scale by animateFloatAsState(if (selected) 0.86f else 1f, label = "scale")
+    // Selected photos sink into a rounded tile with a little bounce, letting the backdrop show around them.
+    val scale by animateFloatAsState(
+        if (selected) 0.86f else 1f,
+        spring(dampingRatio = 0.9f, stiffness = 500f),
+        label = "scale",
+    )
     Box(
         Modifier
             .aspectRatio(1f)
-            .background(if (selected) colors.surfaceContainerHigh else Color.Transparent)
+            .clip(MaterialTheme.shapes.extraSmall)
+            .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
             // The long press itself belongs to the grid's drag-select; claiming it here keeps it from also
             // registering as a tap when the finger lifts.
             .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = {}),
